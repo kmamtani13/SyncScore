@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SyncScore</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0d0d0d;
+      color: #f0f0f0;
+      min-height: 100vh;
+    }
+
+    header {
+      text-align: center;
+      padding: 48px 20px 24px;
+    }
+    header h1 {
+      font-size: 2.8rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, #ff6ec7, #a78bfa, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    header p {
+      color: #888;
+      margin-top: 8px;
+      font-size: 1rem;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 0 20px 60px;
+    }
+
+    /* Upload card */
+    .card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 28px;
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 20px;
+      color: #ccc;
+    }
+
+    .upload-row {
+      display: flex;
+      gap: 16px;
+    }
+    .upload-box {
+      flex: 1;
+      border: 2px dashed #333;
+      border-radius: 12px;
+      padding: 24px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+    .upload-box:hover { border-color: #a78bfa; background: #1f1a2e; }
+    .upload-box.has-file { border-color: #38bdf8; background: #0f1f2a; }
+    .upload-box input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .upload-box .icon { font-size: 2rem; margin-bottom: 8px; }
+    .upload-box .label { font-size: 0.85rem; color: #888; }
+    .upload-box .filename { font-size: 0.8rem; color: #38bdf8; margin-top: 6px; font-weight: 500; }
+
+    .btn-submit {
+      width: 100%;
+      margin-top: 24px;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: linear-gradient(135deg, #a78bfa, #38bdf8);
+      color: #000;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn-submit:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-submit:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    /* Status */
+    #status-section { display: none; }
+    .status-card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 16px;
+      padding: 28px 32px;
+      margin-bottom: 28px;
+      text-align: center;
+    }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid #333;
+      border-top-color: #a78bfa;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .status-text { color: #aaa; font-size: 0.95rem; }
+
+    /* Results */
+    #results-section { display: none; }
+
+    .overall-score {
+      text-align: center;
+      padding: 36px 20px;
+      background: linear-gradient(135deg, #1a0f2e, #0f1f2a);
+      border: 1px solid #2a2a2a;
+      border-radius: 16px;
+      margin-bottom: 20px;
+    }
+    .overall-score .big-number {
+      font-size: 5rem;
+      font-weight: 900;
+      line-height: 1;
+      background: linear-gradient(135deg, #ff6ec7, #a78bfa, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .overall-score .out-of { font-size: 1.2rem; color: #555; margin-top: 4px; }
+    .overall-score .overall-rating { margin-top: 12px; font-size: 1.1rem; color: #ccc; }
+
+    /* Part scores */
+    .parts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .part-card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .part-card .part-name { font-size: 0.8rem; color: #777; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+    .part-card .part-score { font-size: 1.9rem; font-weight: 800; }
+    .part-card .part-rating { font-size: 0.78rem; margin-top: 4px; }
+    .part-card .bar-track {
+      height: 5px; background: #2a2a2a; border-radius: 99px; margin-top: 10px; overflow: hidden;
+    }
+    .part-card .bar-fill {
+      height: 100%; border-radius: 99px;
+      transition: width 0.8s cubic-bezier(.4,0,.2,1);
+    }
+
+    /* Colour per part */
+    .left-arm  .part-score, .left-arm  .part-rating { color: #6699ff; }
+    .left-arm  .bar-fill { background: #6699ff; }
+    .right-arm .part-score, .right-arm .part-rating { color: #ff9966; }
+    .right-arm .bar-fill { background: #ff9966; }
+    .torso     .part-score, .torso     .part-rating { color: #66ffaa; }
+    .torso     .bar-fill { background: #66ffaa; }
+    .left-leg  .part-score, .left-leg  .part-rating { color: #cc66ff; }
+    .left-leg  .bar-fill { background: #cc66ff; }
+    .right-leg .part-score, .right-leg .part-rating { color: #ff6666; }
+    .right-leg .bar-fill { background: #ff6666; }
+
+    /* Video */
+    .video-card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .video-card h2 { padding: 20px 24px 0; font-size: 1rem; color: #ccc; font-weight: 600; }
+    .video-card video { width: 100%; display: block; margin-top: 16px; }
+
+    .btn-again {
+      display: block;
+      width: 100%;
+      margin-top: 24px;
+      padding: 13px;
+      border: 1px solid #333;
+      border-radius: 10px;
+      background: transparent;
+      color: #aaa;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .btn-again:hover { border-color: #a78bfa; color: #fff; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>SyncScore</h1>
+  <p>Upload two dance videos. Get a sync score.</p>
+</header>
+
+<div class="container">
+
+  <!-- Upload form -->
+  <div id="upload-section">
+    <div class="card">
+      <h2>Upload Videos</h2>
+      <div class="upload-row">
+        <div class="upload-box" id="box-original">
+          <input type="file" id="input-original" accept="video/*" />
+          <div class="icon">🎬</div>
+          <div class="label">Original choreography</div>
+          <div class="filename" id="name-original"></div>
+        </div>
+        <div class="upload-box" id="box-user">
+          <input type="file" id="input-user" accept="video/*" />
+          <div class="icon">🕺</div>
+          <div class="label">User's video</div>
+          <div class="filename" id="name-user"></div>
+        </div>
+      </div>
+      <button class="btn-submit" id="btn-submit" disabled onclick="submitVideos()">
+        Analyse →
+      </button>
+    </div>
+  </div>
+
+  <!-- Processing status -->
+  <div id="status-section">
+    <div class="status-card">
+      <div class="spinner"></div>
+      <div class="status-text" id="status-text">Uploading videos…</div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div id="results-section">
+    <div class="overall-score">
+      <div class="big-number" id="score-overall">--</div>
+      <div class="out-of">out of 100</div>
+      <div class="overall-rating" id="overall-rating"></div>
+    </div>
+
+    <div class="parts-grid">
+      <div class="part-card left-arm">
+        <div class="part-name">Left Arm</div>
+        <div class="part-score" id="score-left-arm">--</div>
+        <div class="part-rating" id="rating-left-arm"></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-left-arm" style="width:0%"></div></div>
+      </div>
+      <div class="part-card right-arm">
+        <div class="part-name">Right Arm</div>
+        <div class="part-score" id="score-right-arm">--</div>
+        <div class="part-rating" id="rating-right-arm"></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-right-arm" style="width:0%"></div></div>
+      </div>
+      <div class="part-card torso">
+        <div class="part-name">Torso</div>
+        <div class="part-score" id="score-torso">--</div>
+        <div class="part-rating" id="rating-torso"></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-torso" style="width:0%"></div></div>
+      </div>
+      <div class="part-card left-leg">
+        <div class="part-name">Left Leg</div>
+        <div class="part-score" id="score-left-leg">--</div>
+        <div class="part-rating" id="rating-left-leg"></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-left-leg" style="width:0%"></div></div>
+      </div>
+      <div class="part-card right-leg" style="grid-column: span 1;">
+        <div class="part-name">Right Leg</div>
+        <div class="part-score" id="score-right-leg">--</div>
+        <div class="part-rating" id="rating-right-leg"></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-right-leg" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="video-card">
+      <h2>Side-by-Side Comparison</h2>
+      <video id="comparison-video" controls></video>
+    </div>
+
+    <button class="btn-again" onclick="resetPage()">← Score another pair</button>
+  </div>
+
+</div>
+
+<script>
+  const inputOriginal = document.getElementById("input-original");
+  const inputUser = document.getElementById("input-user");
+  const btnSubmit = document.getElementById("btn-submit");
+
+  function onFileChange(inputEl, boxId, nameId) {
+    const file = inputEl.files[0];
+    if (file) {
+      document.getElementById(nameId).textContent = file.name;
+      document.getElementById(boxId).classList.add("has-file");
+    }
+    checkReady();
+  }
+
+  inputOriginal.addEventListener("change", () => onFileChange(inputOriginal, "box-original", "name-original"));
+  inputUser.addEventListener("change",    () => onFileChange(inputUser,     "box-user",     "name-user"));
+
+  function checkReady() {
+    btnSubmit.disabled = !(inputOriginal.files[0] && inputUser.files[0]);
+  }
+
+  function setStatus(text) {
+    document.getElementById("status-text").textContent = text;
+  }
+
+  async function submitVideos() {
+    const formData = new FormData();
+    formData.append("original", inputOriginal.files[0]);
+    formData.append("user",     inputUser.files[0]);
+
+    document.getElementById("upload-section").style.display = "none";
+    document.getElementById("status-section").style.display = "block";
+    setStatus("Uploading videos…");
+
+    const res = await fetch("/upload", { method: "POST", body: formData });
+    const data = await res.json();
+    if (data.error) { setStatus("Error: " + data.error); return; }
+
+    pollStatus(data.job_id);
+  }
+
+  const STATUS_MESSAGES = {
+    queued:     "Queued…",
+    extracting: "Extracting poses from both videos… (this takes a minute)",
+    scoring:    "Computing sync scores…",
+    rendering:  "Rendering comparison video…",
+    done:       "Done!",
+  };
+
+  function pollStatus(jobId) {
+    const interval = setInterval(async () => {
+      const res = await fetch(`/status/${jobId}`);
+      const data = await res.json();
+
+      setStatus(STATUS_MESSAGES[data.status] || data.status);
+
+      if (data.status === "done") {
+        clearInterval(interval);
+        showResults(data);
+      } else if (data.status === "error") {
+        clearInterval(interval);
+        setStatus("Error: " + (data.error || "Something went wrong."));
+      }
+    }, 2000);
+  }
+
+  function ratingLabel(s) {
+    if (s >= 85) return "Excellent ✦";
+    if (s >= 70) return "Good";
+    if (s >= 50) return "Moderate";
+    return "Needs work";
+  }
+
+  function setPart(key, cssId, score) {
+    document.getElementById(`score-${cssId}`).textContent = score.toFixed(1);
+    document.getElementById(`rating-${cssId}`).textContent = ratingLabel(score);
+    setTimeout(() => {
+      document.getElementById(`bar-${cssId}`).style.width = score + "%";
+    }, 100);
+  }
+
+  function showResults(data) {
+    document.getElementById("status-section").style.display = "none";
+    document.getElementById("results-section").style.display = "block";
+
+    const s = data.scores;
+    document.getElementById("score-overall").textContent = s["Overall"].toFixed(1);
+    document.getElementById("overall-rating").textContent = ratingLabel(s["Overall"]);
+
+    setPart("Left Arm",  "left-arm",  s["Left Arm"]);
+    setPart("Right Arm", "right-arm", s["Right Arm"]);
+    setPart("Torso",     "torso",     s["Torso"]);
+    setPart("Left Leg",  "left-leg",  s["Left Leg"]);
+    setPart("Right Leg", "right-leg", s["Right Leg"]);
+
+    const video = document.getElementById("comparison-video");
+    video.src = `/output/${data.video}`;
+    video.load();
+  }
+
+  function resetPage() {
+    location.reload();
+  }
+</script>
+
+</body>
+</html>
